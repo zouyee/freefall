@@ -1161,7 +1161,8 @@ class Session:
         if provider is not None and not isinstance(provider, str):
             raise ValueError("invalid live provider")
         spec = provider or cfg.live_provider
-        if voice_stays_local(cfg) and split_spec(spec)[0] != "fake":
+        spec_vendor = split_spec(spec)[0]
+        if voice_stays_local(cfg) and spec_vendor not in ("fake", "dmlx", "dmlx-realtime"):
             # Live streams the microphone to its model; "voice stays on this
             # Mac" (stt = whisper-local) rules that out, so refuse in code.
             await self.emit(
@@ -1174,6 +1175,8 @@ class Session:
         backend = None
         try:
             backend = make_backend(spec, cfg, silence_ms=cfg.live_silence_ms)
+            if hasattr(backend, "speak"):
+                backend.speak = bool(speak)
             grounder = None
             if cfg.grounder:
                 try:

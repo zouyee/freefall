@@ -50,3 +50,14 @@ def test_dmlx_realtime_provider_and_structured_decider():
 
     dec = get_decider("structured:dmlx:qwen4-35b-a3b-4bit", Config())
     assert "dmlx:qwen4-35b-a3b-4bit" in dec.name
+
+
+def test_dmlx_live_backend_session_update_audio_and_vad():
+    from freefall.live.agent import TOOLS
+
+    backend = make_backend("dmlx:qwen4-35b-a3b-4bit", Config(), speak=True)
+    upd = backend.session_update("You are Freefall.", TOOLS)
+    sess = upd["session"]
+    assert sess["output_modalities"] == ["audio"]
+    assert sess["audio"]["input"]["turn_detection"]["type"] == "server_vad"
+    assert any(t["name"] == "act" for t in sess["tools"])
