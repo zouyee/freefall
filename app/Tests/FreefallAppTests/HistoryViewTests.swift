@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import FreefallApp
+@testable import FreefallUI
 
 @Test func historyDetailIgnoresASelectionHiddenBySearch() {
     let date = Date(timeIntervalSince1970: 0)

@@ -1,7 +1,7 @@
 import Foundation
 import FreefallCore
 import Testing
-@testable import FreefallApp
+@testable import FreefallUI
 
 /// The installer onboarding and Settings share, driven by a fake
 /// `speech-model` tool that prints fixed lines. No brain, no model, no download.

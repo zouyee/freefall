@@ -1,6 +1,6 @@
 import FreefallClient
 import Testing
-@testable import FreefallApp
+@testable import FreefallUI
 
 @Test func connectedRestingLabelWithClosedMicShowsIdleTemplate() {
     let activity = MenuBarActivity(label: BuddyState(label: "Listening"), microphoneOpen: false)

@@ -1,7 +1,7 @@
 import Foundation
 import FreefallCore
 import Testing
-@testable import FreefallApp
+@testable import FreefallUI
 
 /// Regression: during Run onboarding again, picking Fully local or Demo
 /// changed the setting but not the running brain, so frames kept going to the

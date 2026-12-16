@@ -68,6 +68,8 @@ def _key_vendor(spec: str) -> str | None:
         "none",
         "fake",
         "nemotron",
+        "dmlx",
+        "dmlx-realtime",
         "ollama",
         "lmstudio",
         "vllm",
@@ -240,7 +242,7 @@ async def _local_servers(cfg: Config, transport=None) -> list[tuple[str, str]]:
         httpx.AsyncClient(timeout=0.5, trust_env=False, transport=transport) as local_c,
         httpx.AsyncClient(timeout=0.5, transport=transport) as remote_c,
     ):
-        for vendor in ("ollama", "lmstudio", "vllm"):
+        for vendor in ("dmlx", "ollama", "lmstudio", "vllm"):
             try:
                 url = cfg.base_url(vendor)
             except ValueError as exc:
@@ -256,6 +258,7 @@ async def _local_servers(cfg: Config, transport=None) -> list[tuple[str, str]]:
 
 
 LOCAL_SERVERS = {
+    "dmlx": ("dmlx", "dmlx serve --model <model>"),
     "ollama": ("Ollama", "ollama serve"),
     "lmstudio": ("LM Studio", "start the server in LM Studio"),
     "vllm": ("vLLM", "vllm serve <model>"),

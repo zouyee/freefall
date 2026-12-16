@@ -1,7 +1,7 @@
 import Foundation
 import FreefallCore
 import Testing
-@testable import FreefallApp
+@testable import FreefallUI
 
 /// A default install makes no update request: the daily check is off until
 /// turned on, and with it off the daily tick never starts a check.

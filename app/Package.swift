@@ -42,6 +42,7 @@ let package = Package(
     products: [
         .library(name: "FreefallCore", targets: ["FreefallCore"]),
         .library(name: "FreefallClient", targets: ["FreefallClient"]),
+        .library(name: "FreefallUI", targets: ["FreefallUI"]),
         .executable(name: "FreefallApp", targets: ["FreefallApp"]),
         .executable(name: "freefall-client", targets: ["freefall-client"]),
         .executable(name: "FixtureApp", targets: ["FixtureApp"]),
@@ -65,15 +66,22 @@ let package = Package(
                 .linkedFramework("ServiceManagement"),
             ]
         ),
-        .executableTarget(
-            name: "FreefallApp",
+        .target(
+            name: "FreefallUI",
             dependencies: ["FreefallCore", "FreefallClient"],
+            path: "Sources/FreefallApp",
             swiftSettings: v5,
             linkerSettings: [.linkedFramework("Carbon"), .linkedFramework("Security")]
         ),
+        .executableTarget(
+            name: "FreefallApp",
+            dependencies: ["FreefallUI"],
+            path: "Sources/FreefallLauncher",
+            swiftSettings: v5
+        ),
         .executableTarget(name: "freefall-client", dependencies: ["FreefallCore", "FreefallClient"], swiftSettings: v5),
         .executableTarget(name: "FixtureApp", swiftSettings: v5),
-        .testTarget(name: "FreefallAppTests", dependencies: ["FreefallApp"], swiftSettings: testSwift, linkerSettings: testLink),
+        .testTarget(name: "FreefallAppTests", dependencies: ["FreefallUI"], swiftSettings: testSwift, linkerSettings: testLink),
         .testTarget(name: "FreefallCoreTests", dependencies: ["FreefallCore"], swiftSettings: testSwift, linkerSettings: testLink),
         .testTarget(
             name: "FreefallClientTests", dependencies: ["FreefallCore", "FreefallClient"],

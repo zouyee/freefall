@@ -2,7 +2,7 @@ import Foundation
 import FreefallClient
 import FreefallCore
 import Testing
-@testable import FreefallApp
+@testable import FreefallUI
 
 /// Follow-up to the #435 port: a mode change reconnects Live, and if the
 /// brain then fails to start, Live must turn off and close the mic instead of

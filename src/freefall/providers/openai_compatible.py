@@ -78,7 +78,11 @@ class OpenAICompatibleProvider:
     def payload(self, messages: list[Message], images: Sequence[Frame], max_tokens: int) -> dict:
         p = build_payload(self.model, messages, images, max_tokens)
         if self.think_off:
-            p.update(OLLAMA_THINK_OFF)
+            if self.vendor == "dmlx":
+                p["enable_thinking"] = False
+                p["reasoning_effort"] = "none"
+            else:
+                p.update(OLLAMA_THINK_OFF)
         elif self.reasoning_effort:
             p["reasoning_effort"] = self.reasoning_effort
         return p
@@ -129,9 +133,14 @@ def is_ollama(vendor: str, base_url: str) -> bool:
 
 
 def create(model: str, config, vendor: str = "openai-compatible") -> OpenAICompatibleProvider:
+    import os
+
     key_vendor = vendor if vendor in config.key_envs else "openai-compatible"
     base_url = config.base_url(vendor)
-    think_off = is_ollama(vendor, base_url) and not config.ollama_think(model)
+    if vendor == "dmlx":
+        think_off = os.environ.get("FREEFALL_DMLX_THINK") != "1"
+    else:
+        think_off = is_ollama(vendor, base_url) and not config.ollama_think(model)
     return OpenAICompatibleProvider(
         model,
         config.api_key(key_vendor),

@@ -3,7 +3,7 @@ import FreefallClient
 import FreefallCore
 import SwiftUI
 import Testing
-@testable import FreefallApp
+@testable import FreefallUI
 
 // MARK: - Contrast (WCAG 2.1 AA)
 

@@ -26,21 +26,34 @@ class OpenAIRealtime:
         *,
         api_key=None,
         base_url="https://api.openai.com/v1",
+        vendor="openai-realtime",
     ):
         self.model = model
-        self.name = f"openai-realtime:{model}"
+        self.vendor = vendor
+        self.name = f"{vendor}:{model}"
         self.api_key = api_key
         self.base_url = base_url.rstrip("/")
 
     async def stream(self, messages, *, images=(), tools=(), max_tokens=800, audio=None):
         """Supply a finite async iterable of PCM chunks via audio to stream an utterance."""
         self.timing = StreamTiming()
-        key = self.api_key or os.environ["OPENAI_API_KEY"]
-        url = self.base_url.replace("https://", "wss://", 1) + "/realtime?" + urlencode({"model": self.model})
+        if self.base_url.startswith("https://"):
+            ws_base = "wss://" + self.base_url[len("https://") :]
+        elif self.base_url.startswith("http://"):
+            ws_base = "ws://" + self.base_url[len("http://") :]
+        else:
+            ws_base = self.base_url
+        url = ws_base + "/realtime?" + urlencode({"model": self.model})
+        is_local = self.vendor == "dmlx-realtime" or ws_base.startswith("ws://")
+        key = self.api_key or (os.environ.get("OPENAI_API_KEY") if not is_local else None)
+        if not key and not is_local:
+            raise KeyError("OPENAI_API_KEY")
+        headers = {"Authorization": f"Bearer {key}"} if key else {}
+        ssl_ctx = ssl.create_default_context(cafile=certifi.where()) if url.startswith("wss://") else None
         async with connect(
             url,
-            ssl=ssl.create_default_context(cafile=certifi.where()),
-            additional_headers={"Authorization": f"Bearer {key}"},
+            ssl=ssl_ctx,
+            additional_headers=headers,
             proxy=ws_proxy(url),
         ) as ws:
             self.timing.mark_headers()
@@ -105,7 +118,7 @@ class OpenAIRealtime:
                 async with asyncio.timeout(60):
                     raw = await ws.recv()
                 event = json.loads(raw)
-                if event["type"] == "response.output_text.delta":
+                if event["type"] in ("response.output_text.delta", "response.text.delta"):
                     self.timing.mark_token()
                     yield event["delta"]
                 elif event["type"] == "error":
@@ -118,9 +131,17 @@ class OpenAIRealtime:
                     return
 
 
-def create(model, config):
+def create(model, config, vendor="openai-realtime"):
+    if vendor == "dmlx-realtime":
+        return OpenAIRealtime(
+            model or "qwen4-35b-a3b-4bit",
+            api_key=config.api_key("dmlx"),
+            base_url=config.base_url("dmlx") or "http://127.0.0.1:8080/v1",
+            vendor="dmlx-realtime",
+        )
     return OpenAIRealtime(
         model,
         api_key=config.api_key("openai"),
         base_url=config.base_url("openai") or "https://api.openai.com/v1",
+        vendor=vendor,
     )

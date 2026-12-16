@@ -1,0 +1,15 @@
+# Full local AI Skydive profile powered by dmlx (zero cloud API keys).
+# Start dmlx first:
+#   dmlx serve --model qwen4-35b-a3b-4bit --port 8080
+# Then run Freefall:
+#   freefall doctor --config examples/dmlx-local.toml
+#   freefall run --config examples/dmlx-local.toml --voice --live "open Safari"
+
+provider = "dmlx:qwen4-35b-a3b-4bit"
+decider = "structured:dmlx:qwen4-35b-a3b-4bit"
+stt = "dmlx:whisper-large-v3-turbo"
+live_provider = "dmlx:qwen4-35b-a3b-4bit"
+grounder = "dmlx:qwen4-35b-a3b-4bit"
+
+[base_urls]
+dmlx = "http://127.0.0.1:8080/v1"

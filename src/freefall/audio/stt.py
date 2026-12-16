@@ -117,7 +117,7 @@ def pcm_to_wav(pcm: bytes, rate: int) -> bytes:
 
 # Local OpenAI-compatible servers (LiteLLM, vLLM, faster-whisper-server, ...)
 # often run without a key, like the openai-compatible planner provider.
-KEYLESS_VENDORS = {"openai-compatible"}
+KEYLESS_VENDORS = {"openai-compatible", "dmlx"}
 
 
 class OpenAITranscription:
@@ -390,6 +390,18 @@ def make_stt(spec: str, config: Config) -> STT:
         return FakeSTT(model)
     if vendor == LOCAL_VENDOR:
         return LocalWhisper(model, config.base_url_unchecked(LOCAL_VENDOR), language)
+    if vendor == "dmlx":
+        url = config.base_url_unchecked("dmlx") or "http://127.0.0.1:8080/v1"
+        try:
+            loopback_url(url)
+            stt = LocalWhisper(model or "whisper-large-v3-turbo", url, language)
+            stt.vendor = "dmlx"
+            stt.name = f"dmlx:{stt.model}"
+            return stt
+        except LocalURLError:
+            return OpenAITranscription(
+                model or "whisper-large-v3-turbo", config.api_key("dmlx"), config.base_url("dmlx"), "dmlx", language
+            )
     if vendor in {"openai", "groq", "openai-compatible"}:
         return OpenAITranscription(model, config.api_key(vendor), config.base_url(vendor), vendor, language)
     if vendor == "deepseek":

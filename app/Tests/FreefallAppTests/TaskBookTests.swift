@@ -1,7 +1,7 @@
 import Foundation
 import FreefallCore
 import Testing
-@testable import FreefallApp
+@testable import FreefallUI
 
 private func step(_ id: String, _ line: String) -> Step {
     Step(id: id, line: line, text: line, status: .done)

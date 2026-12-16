@@ -288,6 +288,8 @@ Swift tests run offline (no capture, no microphone, no posted input; one test st
 cd app && ./scripts/test.sh                # use this rather than plain `swift test` with only the Command Line Tools
 ```
 
+The package also exports `FreefallUI`, the same AppState and native command/onboarding/settings/history views used by Freefall.app. Regent consumes it through `RegentBridge.swift`: a small observable snapshot/lifecycle bridge plus native view wrappers. This lets a host app reuse the complete agent workflow without starting a second `NSApplication`, duplicating Provider or Keychain logic, or replacing the Freefall safety gate. The original executable is a thin launcher in `Sources/FreefallLauncher` and retains the same behavior and self-test.
+
 ## Use it from other agents (MCP)
 
 `freefall mcp` serves MCP over stdio. For HTTP, set `FREEFALL_MCP_TOKEN` to a random secret generated with `openssl rand -hex 32`, start `freefall mcp --http 127.0.0.1:8766`, and send `Authorization: Bearer <token>` on every request to `http://127.0.0.1:8766/mcp`. Put your provider keys in the environment the server starts in. If a client cannot find `freefall`, use the full path from `command -v freefall`.

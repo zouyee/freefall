@@ -60,11 +60,15 @@ class OpenAIRealtimeBackend:
         silence_ms: int = 300,
         speak: bool = False,
         transcribe: str | None = "gpt-4o-mini-transcribe",
+        vendor: str | None = None,
     ):
-        if not api_key:
+        if vendor:
+            self.vendor = vendor
+        is_local = self.vendor in ("dmlx", "dmlx-realtime") or base_url.startswith("http://")
+        if not api_key and not is_local:
             raise ProviderError(f"no {self.vendor} API key")
         self.model = model
-        self.name = f"{self.vendor}-realtime:{model}"
+        self.name = f"{self.vendor}-realtime:{model}" if not self.vendor.endswith("-realtime") else f"{self.vendor}:{model}"
         self._key = api_key
         self.base_url = base_url.rstrip("/")
         self.silence_ms = silence_ms
@@ -81,7 +85,13 @@ class OpenAIRealtimeBackend:
         self._last_audio = 0
 
     def url(self) -> str:
-        return self.base_url.replace("https://", "wss://", 1) + "/realtime?" + urlencode({"model": self.model})
+        if self.base_url.startswith("https://"):
+            ws_base = "wss://" + self.base_url[len("https://") :]
+        elif self.base_url.startswith("http://"):
+            ws_base = "ws://" + self.base_url[len("http://") :]
+        else:
+            ws_base = self.base_url
+        return ws_base + "/realtime?" + urlencode({"model": self.model})
 
     def session_update(self, system: str, tools: Sequence[ToolSpec]) -> dict:
         audio_in: dict[str, Any] = {
@@ -110,10 +120,12 @@ class OpenAIRealtimeBackend:
 
     async def connect(self, system: str, tools: Sequence[ToolSpec]) -> None:
         url = self.url()
+        headers = {"Authorization": f"Bearer {self._key}"} if self._key else {}
+        ssl_ctx = ssl.create_default_context(cafile=certifi.where()) if url.startswith("wss://") else None
         self._cm = connect(
             url,
-            ssl=ssl.create_default_context(cafile=certifi.where()),
-            additional_headers={"Authorization": f"Bearer {self._key}"},
+            ssl=ssl_ctx,
+            additional_headers=headers,
             max_size=16 << 20,
             proxy=ws_proxy(url),
         )
@@ -194,9 +206,9 @@ class OpenAIRealtimeBackend:
                 yield LiveEvent("closed")
                 return
             kind = ev.get("type", "")
-            if kind in ("response.output_text.delta", "response.output_audio_transcript.delta"):
+            if kind in ("response.output_text.delta", "response.text.delta", "response.output_audio_transcript.delta"):
                 yield LiveEvent("transcript_out", text=ev.get("delta", ""))
-            elif kind == "response.output_audio.delta":
+            elif kind in ("response.output_audio.delta", "response.audio.delta"):
                 yield LiveEvent("audio_out", audio=base64.b64decode(ev.get("delta", "")))
             elif kind == "conversation.item.input_audio_transcription.delta":
                 yield LiveEvent("transcript_in", text=ev.get("delta", ""))
@@ -237,7 +249,16 @@ class OpenAIRealtimeBackend:
                 pass
 
 
-def create(model: str, config, **kw) -> OpenAIRealtimeBackend:
+def create(model: str, config, vendor: str = "openai", **kw) -> OpenAIRealtimeBackend:
+    if vendor in ("dmlx", "dmlx-realtime"):
+        kw.setdefault("transcribe", "whisper-large-v3-turbo")
+        return OpenAIRealtimeBackend(
+            model or "qwen4-35b-a3b-4bit",
+            api_key=config.api_key("dmlx"),
+            base_url=config.base_url("dmlx") or "http://127.0.0.1:8080/v1",
+            vendor="dmlx",
+            **kw,
+        )
     return OpenAIRealtimeBackend(
         model or "gpt-realtime-2.1",
         api_key=config.api_key("openai"),
