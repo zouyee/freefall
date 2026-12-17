@@ -897,8 +897,37 @@ final class AppState: ObservableObject {
         }
         if listening { stopListening() }
         mic.onLevel = { [weak self] lv in DispatchQueue.main.async { self?.overlay.model.setMicLevel(lv) } }
+        var bargeInChunks = 0
         mic.onChunk = { [weak self] c in
             guard let self, self.live else { return }
+            // Suppress low-level laptop speaker echo during TTS playback, but allow
+            // near-field human speech (RMS >= 0.065 for ~80 ms) to barge in immediately.
+            if self.session?.isPlayingVoice == true {
+                let rms: Double = c.withUnsafeBytes { raw in
+                    let count = raw.count / 2
+                    guard count > 0, let base = raw.baseAddress?.assumingMemoryBound(to: Int16.self) else { return 0 }
+                    var sum = 0.0
+                    for i in 0..<count {
+                        let s = Double(Int16(littleEndian: base[i])) / 32768.0
+                        sum += s * s
+                    }
+                    return (sum / Double(count)).squareRoot()
+                }
+                if rms >= 0.18 {
+                    bargeInChunks += 1
+                    if bargeInChunks >= 3 {
+                        bargeInChunks = 0
+                        self.session?.flushVoicePlayback()
+                    } else {
+                        return
+                    }
+                } else {
+                    bargeInChunks = 0
+                    return
+                }
+            } else {
+                bargeInChunks = 0
+            }
             self.audioSeq &+= 1
             self.session?.sendAudio(c, seq: self.audioSeq)
         }

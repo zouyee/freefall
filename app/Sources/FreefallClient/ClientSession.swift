@@ -152,6 +152,8 @@ public final class ClientSession {
     let axWork = DispatchQueue(label: "freefall.ax")
     public private(set) var live: LiveState?
     lazy var voice = VoicePlayer()
+    public var isPlayingVoice: Bool { voice.isSuppressingEcho }
+    public func flushVoicePlayback() { DispatchQueue.main.async { self.voice.flush() } }
     var lastState: ClientState?
     var lastFocus: (role: String, title: String, context: String)?
     var lastFocusAfter: String?  // the last command run when `lastFocus` was read

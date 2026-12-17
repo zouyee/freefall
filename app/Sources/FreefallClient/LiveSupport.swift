@@ -194,9 +194,23 @@ public final class VoicePlayer {
     let node = AVAudioPlayerNode()
     let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 24_000, channels: 1, interleaved: false)!
     var started = false
+    private let stateLock = NSLock()
+    private var activeBuffers = 0
+    private var lastPlaybackEnd: TimeInterval = 0
     public var onLevel: ((Double) -> Void)?
 
     public init() {}
+
+    /// True while speaker buffers are playing or within a short room-echo tail
+    /// after playback ends, so laptop mic capture does not feed agent TTS back
+    /// into server VAD.
+    public var isSuppressingEcho: Bool {
+        stateLock.lock()
+        let active = activeBuffers > 0
+        let tail = lastPlaybackEnd > 0 && (ProcessInfo.processInfo.systemUptime - lastPlaybackEnd) < 0.70
+        stateLock.unlock()
+        return active || tail
+    }
 
     public func play(_ pcm: Data) {
         let n = pcm.count / 2
@@ -214,17 +228,36 @@ public final class VoicePlayer {
             node.play()
             started = true
         }
-        node.scheduleBuffer(buf)
+        stateLock.lock()
+        activeBuffers += 1
+        stateLock.unlock()
+        node.scheduleBuffer(buf, completionCallbackType: .dataPlayedBack) { [weak self] _ in
+            guard let self else { return }
+            self.stateLock.lock()
+            self.activeBuffers = max(0, self.activeBuffers - 1)
+            if self.activeBuffers == 0 {
+                self.lastPlaybackEnd = ProcessInfo.processInfo.systemUptime
+            }
+            self.stateLock.unlock()
+        }
     }
 
     /// Barge-in: drop whatever is still queued.
     public func flush() {
+        stateLock.lock()
+        activeBuffers = 0
+        lastPlaybackEnd = 0
+        stateLock.unlock()
         guard started else { return }
         node.stop()
         node.play()
     }
 
     public func stop() {
+        stateLock.lock()
+        activeBuffers = 0
+        lastPlaybackEnd = 0
+        stateLock.unlock()
         guard started else { return }
         node.stop()
         engine.stop()

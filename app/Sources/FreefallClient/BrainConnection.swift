@@ -10,7 +10,13 @@ public final class BrainConnection: NSObject, URLSessionWebSocketDelegate {
     public var onOpen: (() -> Void)?
     public var onClose: ((String) -> Void)?
     var task: URLSessionWebSocketTask?
-    lazy var session = URLSession(configuration: .ephemeral, delegate: self, delegateQueue: nil)
+    lazy var session: URLSession = {
+        let cfg = URLSessionConfiguration.ephemeral
+        if let host = url.host, Disclosure.isLoopback(host: host) {
+            cfg.connectionProxyDictionary = [:]
+        }
+        return URLSession(configuration: cfg, delegate: self, delegateQueue: nil)
+    }()
     public private(set) var isOpen = false
     public private(set) var sentFrames = 0
     public private(set) var sentEvents = 0

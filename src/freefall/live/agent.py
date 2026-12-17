@@ -38,8 +38,10 @@ Act with tools as soon as the request is clear, even mid-sentence; harmless step
 
 Tools:
 - act(lines): run Freefall command lines in order, one per item:
+    open "Safari"      open "https://..."
     click @"target"    double @"target"    move @"target"    scroll @"target" 0 5
     type "text"        press enter         press {"ctrl" if sys.platform == "win32" else "cmd"}+a       wait 300
+  To open or switch to an app or URL, always use open "AppName" directly (do NOT search the Dock).
   @"target" is a short description of a visible element ("search field", "Search button", "second result"); Freefall locates it. A ref from find (@t1) also works. Never write pixel coordinates.
   To fill a field: click @"the field", then type "text", then press enter if it should submit.
 - find(target): check whether an element exists and where; returns a ref like t1.
@@ -56,7 +58,7 @@ If a tool fails, fix it or tell the user in a few words. If the user corrects yo
 TOOLS = [
     ToolSpec(
         "act",
-        'Run Freefall command lines in order (click @"target", type "text", press KEY, scroll, wait). Use @"description" or a find ref instead of coordinates.',
+        'Run Freefall command lines in order (open "AppName", click @"target", type "text", press KEY, scroll, wait). Use open "AppName" to launch apps and @"description" or a find ref instead of coordinates.',
         {
             "type": "object",
             "properties": {
@@ -563,9 +565,42 @@ class LiveAgent:
                     return None, f'{line!r}: use @"description" or a find ref, not raw coordinates'
         return resolved, None
 
-    async def tool_act(self, lines: list[str] | str = ()) -> dict:
+    @staticmethod
+    def _coerce_act_line(item: Any) -> str:
+        """Accept either a command string or a structured action dict from local VLMs."""
+        if isinstance(item, str):
+            return item.strip()
+        if not isinstance(item, dict):
+            return str(item).strip()
+        action = str(item.get("action") or item.get("verb") or item.get("cmd") or "").strip().lower()
+        target = item.get("target") or item.get("element") or item.get("app")
+        text = item.get("text") or item.get("value")
+        key = item.get("key") or item.get("keys")
+        if action in ("click", "double", "move", "right_click", "double_click") and target:
+            return f'{action} @"{target}"'
+        if action in ("type", "write") and text is not None:
+            escaped = str(text).replace("\\", "\\\\").replace('"', '\\"')
+            return f'type "{escaped}"'
+        if action in ("press", "key", "hotkey") and key:
+            return f"press {key}"
+        if action == "open" and (target or text):
+            val = str(target or text).replace('"', '\\"')
+            return f'open "{val}"'
+        if action in ("wait", "sleep"):
+            return f"wait {int(item.get('ms') or item.get('duration_ms') or 300)}"
+        return ""
+
+    async def tool_act(self, lines: list[Any] | str = ()) -> dict:
         if isinstance(lines, str):
             lines = [l for l in lines.splitlines() if l.strip()]
+        else:
+            flat: list[Any] = []
+            for item in lines:
+                if isinstance(item, list):
+                    flat.extend(item)
+                else:
+                    flat.append(item)
+            lines = flat
         if not lines:
             return {"ok": False, "error": "no lines"}
         done: list[str] = []
@@ -580,8 +615,11 @@ class LiveAgent:
                         "done": done,
                         "error": "busy: another action is running (task stop to cancel it)",
                     }
-                for line in lines[:12]:
-                    resolved, err = await self._resolve_line(line.strip())
+                for raw_line in lines[:12]:
+                    coerced = self._coerce_act_line(raw_line)
+                    if not coerced:
+                        continue
+                    resolved, err = await self._resolve_line(coerced)
                     if err:
                         return {"ok": False, "done": done, "error": err}
                     out = await self.s.live_act([resolved])
@@ -597,6 +635,14 @@ class LiveAgent:
         draw limits, the client's checks. @"target" becomes its centre."""
         if isinstance(lines, str):
             lines = [l for l in lines.splitlines() if l.strip()]
+        else:
+            flat: list[Any] = []
+            for item in lines:
+                if isinstance(item, list):
+                    flat.extend(item)
+                else:
+                    flat.append(item)
+            lines = flat
         if not lines:
             return {"ok": False, "error": "no lines"}
         frame = self.s.ring.newest()
