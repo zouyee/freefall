@@ -52,6 +52,8 @@ public enum BrainLaunch {
                  defaultModel: "deepseek-flash", keyHint: "platform.deepseek.com/api_keys"),
         Provider(name: "Local", vendor: "ollama", keyAccount: nil,
                  defaultModel: "qwen2.5vl:7b", keyHint: "Runs on this Mac with Ollama, no key needed"),
+        Provider(name: "dmlx", vendor: "dmlx", keyAccount: nil,
+                 defaultModel: "Qwen3-Omni-30B-A3B-Instruct-4bit", keyHint: "Runs locally on Apple Silicon via dmlx, no key needed"),
         Provider(name: ChatGPTPlan.providerName, vendor: "chatgpt", keyAccount: nil,
                  defaultModel: "default", keyHint: "Uses your own Codex CLI (codex login), no API key"),
         Provider(name: "Demo", vendor: "fake", keyAccount: nil,

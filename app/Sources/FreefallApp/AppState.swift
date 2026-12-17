@@ -686,6 +686,9 @@ final class AppState: ObservableObject {
         } else {
             provider = name
             model = BrainLaunch.provider(named: name).defaultModel
+            if name == "dmlx" {
+                liveProvider = "dmlx:\(model)"
+            }
         }
         applyBrainSettings()
     }

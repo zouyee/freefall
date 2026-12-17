@@ -175,6 +175,9 @@ struct SettingsView: View {
                     Picker("", selection: Binding(get: { state.provider }, set: { name in
                         state.provider = name
                         state.model = BrainLaunch.provider(named: name).defaultModel
+                        if name == "dmlx" {
+                            state.liveProvider = "dmlx:\(state.model)"
+                        }
                         state.brainSettingsChanged()
                     })) {
                         ForEach(BrainLaunch.providers, id: \.name) { Text($0.name).tag($0.name) }
