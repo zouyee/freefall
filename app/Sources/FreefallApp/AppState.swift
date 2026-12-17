@@ -900,8 +900,9 @@ final class AppState: ObservableObject {
         var bargeInChunks = 0
         mic.onChunk = { [weak self] c in
             guard let self, self.live else { return }
-            // Suppress low-level laptop speaker echo during TTS playback, but allow
-            // near-field human speech (RMS >= 0.065 for ~80 ms) to barge in immediately.
+            // With macOS hardware VoiceProcessingIO AEC enabled on `mic`, speaker echo
+            // is suppressed in DSP; allow normal-volume speech (RMS >= 0.045 for ~80 ms)
+            // to flush local playback and barge in immediately.
             if self.session?.isPlayingVoice == true {
                 let rms: Double = c.withUnsafeBytes { raw in
                     let count = raw.count / 2
@@ -913,9 +914,9 @@ final class AppState: ObservableObject {
                     }
                     return (sum / Double(count)).squareRoot()
                 }
-                if rms >= 0.18 {
+                if rms >= 0.045 {
                     bargeInChunks += 1
-                    if bargeInChunks >= 3 {
+                    if bargeInChunks >= 2 {
                         bargeInChunks = 0
                         self.session?.flushVoicePlayback()
                     } else {
@@ -931,6 +932,7 @@ final class AppState: ObservableObject {
             self.audioSeq &+= 1
             self.session?.sendAudio(c, seq: self.audioSeq)
         }
+        mic.voiceProcessing = true
         mic.deviceID = chosenMicrophone
         do { try mic.start() } catch {
             overlay.model.showError("Microphone unavailable")

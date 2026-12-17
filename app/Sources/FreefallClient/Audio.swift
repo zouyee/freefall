@@ -145,6 +145,9 @@ public final class MicStreamer {
     public private(set) var running = false
     /// Core Audio device to open; nil = the system default input.
     public var deviceID: UInt32?
+    /// Enable macOS VoiceProcessingIO (hardware AEC + noise suppression + AGC)
+    /// for full-duplex Live sessions so speaker playback does not loop into mic.
+    public var voiceProcessing = false
 
     public init() {}
 
@@ -153,6 +156,10 @@ public final class MicStreamer {
     public func start() throws {
         guard !running else { return }
         let input = engine.inputNode
+        if voiceProcessing {
+            try? input.setVoiceProcessingEnabled(true)
+            input.isVoiceProcessingAGCEnabled = true
+        }
         if var id = deviceID, let unit = input.audioUnit {
             // A device that vanished since Settings listed it: keep the default.
             _ = AudioUnitSetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0,
